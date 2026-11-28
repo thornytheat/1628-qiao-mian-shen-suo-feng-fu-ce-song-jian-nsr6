@@ -9,6 +9,8 @@ DEFAULT_DAY = 144
 DEFAULT_BUDGET = 12
 REPORT_LAG = 1
 GROUPS = ("快速路引桥", "公交支廊", "互通匝道", "沿江跨线")
+# 组内参考样本不足时，插补与尺度回退到全域（即借用别组回执）。
+GLOBAL_REFERENCE = "全域"
 SIGNAL_NAMES = ("gap_deviation", "thermal_band", "load_axles", "prior_gap")
 WATCH_FEATURE = "gap_deviation"
 METRIC_LABEL = "平均绝对误差"
@@ -31,3 +33,7 @@ FIELD_BOUNDS = {
     "occupied": (0, 1),
 }
 CRITICAL_FIELDS = frozenset(("lane_min", "occupied", "reading"))
+# 组内回放观测达到该数才视为证据充分；不足时按稀疏回放处理，仍可争取当班出车。
+GROUP_REPLAY_MIN = 8
+# 借全域（别组）回执时，温段分箱数；候选落入零样本箱即视为空白温段。
+THERMAL_BINS = 6

@@ -8,6 +8,12 @@ const reasons = {
   CROSS_SHIFT: '作业跨班', BUSINESS_LOCK: '前置条件锁定', TRUST_REVIEW: '需要人工确认', BELOW_ACTION: '低于处置门限',
   MISSING_DECISION_FIELD: '关键字段缺测', BACKTEST_GATE: '回放核验未通过', REGIME_CHANGED: '分布偏移',
   LOW_SUPPORT: '可比样本不足', OUT_OF_REFERENCE: '读数超出参考',
+  GROUP_REPLAY_WORSE: '本组回放劣于旧估法', THERMAL_BAND_GAP: '借用回执存在空白温段',
+};
+const replayVerdicts = {
+  GROUP_REPLAY_OK: '回放不劣于旧估法',
+  GROUP_REPLAY_WORSE: '回放劣于旧估法 · 转人工',
+  THIN_REPLAY: '回放证据少 · 仍争取当班出车',
 };
 const nfmt = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
@@ -122,9 +128,22 @@ function replayEvidence() {
   ui.replay_metric.textContent = evaluation.metric;
   ui.replay_count.textContent = `${evaluation.holdout_cases} 笔回放 · ${evaluation.calibration_cases} 笔校准`;
   ui.regimes.replaceChildren();
+  const driftStatus = { STABLE: '参考稳定', WATCH: '持续观察', REGIME_CHANGED: '暂停自动', LOW_SUPPORT: '样本不足', NO_BATCH: '空组' };
   for (const [name, meta] of Object.entries(drift.groups)) {
-    const status = ({ STABLE: '参考稳定', WATCH: '持续观察', REGIME_CHANGED: '暂停自动', LOW_SUPPORT: '样本不足', NO_BATCH: '空组' })[meta.status];
-    ui.regimes.append(node('li', `${name} · ${status}`, {'data-status': meta.status}));
+    ui.regimes.append(node('li', `${name} · 分布：${driftStatus[meta.status]}`, {'data-status': meta.status}));
+  }
+  // 组级回放裁决：整体达标之外，逐组说明能否沿用新估法自动排车。
+  const gates = evaluation.group_gates || {};
+  for (const [name, gate] of Object.entries(gates)) {
+    const verdict = replayVerdicts[gate.status] || gate.status;
+    const loss = gate.loss === null || gate.loss === undefined ? '—' : number(gate.loss);
+    const reference = gate.reference_loss === null || gate.reference_loss === undefined
+      ? '—' : number(gate.reference_loss);
+    ui.regimes.append(node(
+      'li',
+      `${name} · ${verdict}（新估法 ${loss} / 旧估法 ${reference} · 观测 ${gate.observed_support} 笔）`,
+      {'data-status': gate.status},
+    ));
   }
 }
 

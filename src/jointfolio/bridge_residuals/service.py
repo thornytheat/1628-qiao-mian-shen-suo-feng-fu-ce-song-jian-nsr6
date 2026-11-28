@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from ..joint_register.service import known_labels
 from ..joint_sen_fit.service import score
-from ..settings import METRIC_LABEL, TARGET
+from ..settings import GROUP_REPLAY_MIN, GROUPS, METRIC_LABEL, TARGET
 from .contracts import Assessment, Folds, Paired, ScoreCard
 from .evaluation import apply_calibration, calibrate, evaluate, percentile
 
@@ -74,10 +74,15 @@ def backcheck(signals, intake, bounds, model):
     grouped = defaultdict(list)
     for row in evidence:
         grouped[row.group].append(row)
+    group_rows = {k: evaluate(rows, radius) for k, rows in sorted(grouped.items())}
+    group_gates = {
+        group: group_verdict(group_rows.get(group)) for group in GROUPS
+    }
     report = {
         "metric": METRIC_LABEL,
         "overall": overall,
-        "groups": {k: evaluate(rows, radius) for k, rows in sorted(grouped.items())},
+        "groups": group_rows,
+        "group_gates": group_gates,
         "calibration_cases": len(calibration),
         "holdout_cases": len(holdout),
         "holdout_days": [bounds.calibrate_before, bounds.validate_before - 1],
@@ -101,6 +106,33 @@ def backcheck(signals, intake, bounds, model):
         and overall["observed_support"] >= 16
     )
     return Assessment(steps, radius, gate, report)
+
+
+def group_verdict(stats):
+    """组级回放裁决。
+
+    THIN_REPLAY：观测回执不足，证据不充分，不单独否决自动排车，仍争取当班出车。
+    GROUP_REPLAY_WORSE：证据充分但新估法组内误差不优于旧估法，该组转人工。
+    GROUP_REPLAY_OK：证据充分且不劣于旧估法，可自动排车（仍受其他门限约束）。
+    """
+    if stats is None or stats["observed_support"] < GROUP_REPLAY_MIN:
+        return {
+            "status": "THIN_REPLAY",
+            "observed_support": 0 if stats is None else stats["observed_support"],
+            "loss": None if stats is None else stats["loss"],
+            "reference_loss": None if stats is None else stats["reference_loss"],
+        }
+    worse = (
+        stats["loss"] is not None
+        and stats["reference_loss"] is not None
+        and stats["loss"] > stats["reference_loss"]
+    )
+    return {
+        "status": "GROUP_REPLAY_WORSE" if worse else "GROUP_REPLAY_OK",
+        "observed_support": stats["observed_support"],
+        "loss": stats["loss"],
+        "reference_loss": stats["reference_loss"],
+    }
 
 
 def score_card(model, assessment, signal):

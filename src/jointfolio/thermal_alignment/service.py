@@ -2,7 +2,13 @@ from collections import defaultdict
 from statistics import median
 
 from ..joint_register.contracts import Observation
-from ..settings import FIELD_BOUNDS, GROUPS, REPORT_LAG, SIGNAL_NAMES
+from ..settings import (
+    FIELD_BOUNDS,
+    GLOBAL_REFERENCE,
+    GROUPS,
+    REPORT_LAG,
+    SIGNAL_NAMES,
+)
 from .contracts import FeatureBank, Scale, Signal
 from .coverage import fit_audit, measure_sensitivity, reference_summary
 from .domain import default_fills, domain_factors, robust_scale, usable_report
@@ -65,7 +71,7 @@ def encode(record: Observation, bank: FeatureBank) -> Signal:
         )
     )
     missing = tuple(key for key, value in record.reported.items() if value is None)
-    return Signal(record, raw, norm, missing, record.group if subgroup else "全域")
+    return Signal(record, raw, norm, missing, record.group if subgroup else GLOBAL_REFERENCE)
 
 
 def trace(signal: Signal) -> dict:

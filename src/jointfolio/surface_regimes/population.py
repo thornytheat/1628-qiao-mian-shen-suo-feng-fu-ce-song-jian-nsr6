@@ -82,3 +82,25 @@ def extreme_signal(signal, reference):
         if value < min(prior) - headroom or value > max(prior) + headroom:
             triggers.append(name)
     return triggers
+
+
+def thermal_band_blank(signal, reference, bins):
+    """借全域（别组）回执时，候选温段在参考样本中是否为空白温段。
+
+    用等宽分箱统计参考样本的 thermal_band 覆盖；候选落入零样本箱（含超出参考
+    温段上下限）即为样本分布偏移留下的空白，不能靠别组回执自动排车。
+    """
+    index = SIGNAL_NAMES.index("thermal_band")
+    values = [row.vector[index] for row in reference]
+    if not values or bins <= 1:
+        return True
+    low, high = min(values), max(values)
+    target = signal.vector[index]
+    if target < low or target > high:
+        return True
+    if high == low:
+        return target != low
+    width = (high - low) / bins
+    bucket = min(bins - 1, int((target - low) / width))
+    occupied = {min(bins - 1, int((value - low) / width)) for value in values}
+    return bucket not in occupied

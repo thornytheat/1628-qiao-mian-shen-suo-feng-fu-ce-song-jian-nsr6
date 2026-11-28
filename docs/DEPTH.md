@@ -28,3 +28,8 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/jointfolio/surface_regimes/service.py` | `tests/test_surface_regimes.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/jointfolio/inspector_sheet/service.py` | `tests/test_inspector_sheet.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/jointfolio/joint_sen_fit/service.py` | `tests/test_joint_sen_fit.py::test_score_is_batch_invariant` |
+| TRAP-61 | 整体回放达标但本组证据证实劣于旧估法，该组仍转人工 | `src/jointfolio/bridge_residuals/service.py`、`src/jointfolio/surface_regimes/service.py` | `tests/test_dispatch_rules.py::test_group_worse_than_incumbent_blocks_even_when_overall_passes` |
+| TRAP-62 | 回放证据少只标 `THIN_REPLAY`，不单独否决当班出车 | `src/jointfolio/bridge_residuals/service.py` | `tests/test_dispatch_rules.py::test_thin_replay_is_flagged_but_not_a_failure` |
+| TRAP-63 | 借用别组（全域）回执时空白温段转人工，本组参考不套用 | `src/jointfolio/surface_regimes/population.py` | `tests/test_dispatch_rules.py::test_blank_thermal_band_only_applies_to_borrowed_reference` |
+| TRAP-64 | 复测取消却带数值的回执隔离为 `CANCELLED_OUTCOME`，不算有效样本 | `src/jointfolio/joint_register/service.py` | `tests/test_dispatch_rules.py::test_cancelled_outcome_with_number_is_quarantined` |
+| TRAP-65 | 迟到结案过回放截止日留给下次；人工单不占车 | `src/jointfolio/joint_register/service.py`、`src/jointfolio/lane_booking/domain.py` | `tests/test_dispatch_rules.py::test_late_outcome_past_replay_cutoff_stays_invisible` |

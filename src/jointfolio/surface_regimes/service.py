@@ -1,9 +1,15 @@
 from collections import defaultdict
 
-from ..settings import CRITICAL_FIELDS, GROUPS, WATCH_FEATURE
+from ..settings import (
+    CRITICAL_FIELDS,
+    GLOBAL_REFERENCE,
+    GROUPS,
+    THERMAL_BINS,
+    WATCH_FEATURE,
+)
 from .diagnostics import readiness, shift_alerts
 from .contracts import Check, DriftReport, Gate
-from .population import compare, extreme_signal, missing_rate
+from .population import compare, extreme_signal, missing_rate, thermal_band_blank
 
 
 def review(reference, candidates):
@@ -58,7 +64,7 @@ def review(reference, candidates):
     )
 
 
-def decide(signal, report, assessment_passed, reference):
+def decide(signal, report, assessment_passed, reference, group_gates=None):
     notes = []
     if set(signal.missing) & CRITICAL_FIELDS:
         notes.append("MISSING_DECISION_FIELD")
@@ -70,4 +76,13 @@ def decide(signal, report, assessment_passed, reference):
     local = [entry for entry in reference if entry.record.group == signal.record.group]
     if len(local) >= 14 and extreme_signal(signal, local):
         notes.append("OUT_OF_REFERENCE")
+    # R2：整体误差达标不代表每组都达标；本组回放证实新估法不优于旧估法时，该组转人工。
+    gate = (group_gates or {}).get(signal.record.group)
+    if gate is not None and gate["status"] == "GROUP_REPLAY_WORSE":
+        notes.append("GROUP_REPLAY_WORSE")
+    # R3：借用别组（全域）回执时，样本分布偏移留下的空白温段仍转人工。
+    if signal.reference == GLOBAL_REFERENCE and thermal_band_blank(
+        signal, reference, THERMAL_BINS
+    ):
+        notes.append("THERMAL_BAND_GAP")
     return Gate(not notes, tuple(notes), "incumbent" if notes else "trained")

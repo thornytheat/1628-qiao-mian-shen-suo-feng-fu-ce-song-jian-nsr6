@@ -74,6 +74,14 @@ def stage(packet: dict, as_of: int) -> Intake:
         obs = accepted.get(result.case_id)
         if result.available > as_of:
             reject("LABEL_NOT_VISIBLE", "outcome", result.case_id, "结案在快照日之后")
+        elif not result.occurred:
+            # 复测已取消：即便回执写了数值，也不是有效观测，不能进入回放或训练样本。
+            reject(
+                "CANCELLED_OUTCOME",
+                "outcome",
+                result.case_id,
+                "复测取消的回执带数值，不计入有效样本",
+            )
         elif obs is None or result.available <= obs.day:
             reject(
                 "LABEL_NOT_LINKED",

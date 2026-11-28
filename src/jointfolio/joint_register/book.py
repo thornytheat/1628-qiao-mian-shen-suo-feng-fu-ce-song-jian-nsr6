@@ -92,8 +92,8 @@ def outcome(row: dict) -> Outcome:
         raise ValueError("事件标签须为 0 或 1")
     if TARGET == "count" and int(value) != value:
         raise ValueError("计数目标须为整数")
-    if TARGET != "censored" and not occurred:
-        raise ValueError("该项目的观测结果不接受删失标志")
+    if TARGET == "censored" and not occurred:
+        raise ValueError("删失事件仍需保留数值占位")
     return Outcome(case_id, available, value, occurred)
 
 

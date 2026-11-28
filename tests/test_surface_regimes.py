@@ -5,6 +5,27 @@ from jointfolio.surface_regimes.service import decide, review
 from jointfolio.settings import CRITICAL_FIELDS, GROUPS, SIGNAL_NAMES
 
 
+def test_extreme_signal_scans_every_feature_not_just_the_first():
+    # 回归：越界检查必须遍历全部特征，不能在第一列后提前返回。
+    from jointfolio.thermal_alignment.contracts import Signal
+    from jointfolio.joint_register.contracts import Observation
+
+    record = Observation("X", GROUPS[0], 10, 10, 1, 0, {})
+    reference = [
+        Signal(
+            replace(record, case_id=f"R{i}"),
+            (0.5, 0.5, 0.5, 0.5),
+            (0.0, 0.0, 0.0, 0.0),
+            (),
+            GROUPS[0],
+        )
+        for i in range(20)
+    ]
+    # 仅最后一个特征越界，前三个保持在参考范围内。
+    outsider = Signal(record, (0.5, 0.5, 0.5, 9.0), (0.0,) * 4, (), GROUPS[0])
+    assert extreme_signal(outsider, reference) == [SIGNAL_NAMES[-1]]
+
+
 def test_constant_distribution_detects_outside():
     # TRAP-44
     compare = index_shift([5] * 30, [7] * 9)
